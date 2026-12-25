@@ -1,11 +1,26 @@
 #!/usr/bin/env python
 
 import json
+import re
 from pathlib import Path
 
 """
 Generate Markdown documents, one for each PURL type definition JSON document.
 """
+
+
+def escape_angle_brackets(text) -> str:
+    """
+    Return ``text`` with each "<" backslash-escaped, except in `code spans`.
+
+    A placeholder such as <package-name> in a description would otherwise be
+    parsed as an HTML tag and disappear from the rendered documentation.
+    """
+    # the odd items of the split are the code spans, which are kept as they are
+    parts = re.split(r"(`[^`]*`)", text)
+    return "".join(
+        part if index % 2 else part.replace("<", "\\<") for index, part in enumerate(parts)
+    )
 
 
 def generate_purl_syntax(definition) -> str:
@@ -42,7 +57,7 @@ def generate_documentation(definition) -> str:
     lines.append(f"# PURL Type Definition: {definition['type']}")
     lines.append("")
     lines.append(f"- **Type Name:** {definition['type_name']}")
-    lines.append(f"- **Description:** {definition['description']}")
+    lines.append(f"- **Description:** {escape_angle_brackets(definition['description'])}")
     lines.append(f"- **Schema ID:** `{definition['$id']}`")
     lines.append("")
 
@@ -64,7 +79,7 @@ def generate_documentation(definition) -> str:
     if default_repository_url := repository.get("default_repository_url"):
         lines.append(f"- **Default Repository URL:** {default_repository_url}")
     if note := repository.get("note"):
-        lines.append(f"- **Note:** {note}")
+        lines.append(f"- **Note:** {escape_angle_brackets(note)}")
     lines.append("")
 
     # PURL Components (Each gets its own section)
@@ -90,7 +105,7 @@ def generate_documentation(definition) -> str:
             lines.append("- **Registered values:**")
             for registered in registered_values:
                 value = registered["value"]
-                lines.append(f"  - '{value}': {registered['description']}")
+                lines.append(f"  - '{value}': {escape_angle_brackets(registered['description'])}")
 
         if permitted_characters := component.get("permitted_characters"):
             lines.append(f"- **Permitted Characters:** `{permitted_characters}`")
@@ -107,7 +122,7 @@ def generate_documentation(definition) -> str:
             lines.append(f"- **Native Label:** {native_name}")
 
         if note := component.get("note"):
-            lines.append(f"- **Note:** {note}")
+            lines.append(f"- **Note:** {escape_angle_brackets(note)}")
 
         lines.append("")
 
@@ -121,7 +136,7 @@ def generate_documentation(definition) -> str:
             req = qualifier.get("requirement", "optional").capitalize()
             native = qualifier.get("native_name", "")
             default = qualifier.get("default_value", "")
-            description = qualifier.get("description", "")
+            description = escape_angle_brackets(qualifier.get("description", ""))
             lines.append(f"| {key} | {req} | {native} | {default} | {description} |")
         lines.append("")
 
@@ -141,7 +156,7 @@ def generate_documentation(definition) -> str:
     if note := definition.get("note"):
         lines.append("## Note")
         lines.append("")
-        lines.append(note)
+        lines.append(escape_angle_brackets(note))
         lines.append("")
 
     return "\n".join(lines)
